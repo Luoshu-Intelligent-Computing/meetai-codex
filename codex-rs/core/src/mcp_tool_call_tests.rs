@@ -62,8 +62,8 @@ use tracing_test::internal::MockWriter;
 #[test]
 fn meetai_library_scope_request_meta_rejects_non_object_meta() {
     let scope = Some(serde_json::json!({
-        "schema": "meetai.scope.v1",
-        "library": {"projectKey": "project"},
+        "schema": "meetai.scope.v2",
+        "library": {"selections": [{"kind": "personal", "projectKeys": ["project"]}]},
     }));
     for meta in [
         Some(serde_json::json!("not-an-object")),
@@ -78,8 +78,8 @@ fn meetai_library_scope_request_meta_preserves_existing_object_fields() {
     let result = augment_meetai_library_scope_request_meta(
         Some(serde_json::json!({"existing": "preserved"})),
         &Some(serde_json::json!({
-            "schema": "meetai.scope.v1",
-            "library": {"projectKey": "project"},
+            "schema": "meetai.scope.v2",
+            "library": {"selections": [{"kind": "personal", "projectKeys": ["project"]}]},
         })),
     )
     .expect("object metadata should accept the MeetAI scope");
@@ -89,8 +89,8 @@ fn meetai_library_scope_request_meta_preserves_existing_object_fields() {
         Some(serde_json::json!({
             "existing": "preserved",
             "meetai/library_scope": {
-                "schema": "meetai.scope.v1",
-                "library": {"projectKey": "project"},
+                "schema": "meetai.scope.v2",
+                "library": {"selections": [{"kind": "personal", "projectKeys": ["project"]}]},
             }
         }))
     );
@@ -148,30 +148,30 @@ fn meetai_library_scope_v2_preserves_explicit_disabled_library() {
 fn meetai_library_scope_validation_rejects_unknown_and_malformed_fields() {
     let invalid_scopes = [
         serde_json::json!({
-            "schema": "meetai.scope.v1",
+            "schema": "meetai.scope.v2",
             "library": null,
         }),
         serde_json::json!({
-            "schema": "meetai.scope.v1",
-            "library": {"projectKey": "project", "extra": true},
+            "schema": "meetai.scope.v2",
+            "library": {"selections": [{"kind": "personal", "projectKeys": ["project"], "extra": true}]},
         }),
         serde_json::json!({
-            "schema": "meetai.scope.v1",
-            "library": {"documentIds": ["document", 42]},
+            "schema": "meetai.scope.v2",
+            "library": {"selections": [{"kind": "personal", "documentIds": ["document", 42]}]},
         }),
         serde_json::json!({
-            "schema": "meetai.scope.v1",
+            "schema": "meetai.scope.v2",
             "meeting": {},
-            "library": {"projectKey": "project"},
+            "library": {"selections": [{"kind": "personal", "projectKeys": ["project"]}]},
         }),
         serde_json::json!({
-            "schema": "meetai.scope.v1",
+            "schema": "meetai.scope.v2",
             "meeting": {"id": "meeting", "extra": true},
-            "library": {"projectKey": "project"},
+            "library": {"selections": [{"kind": "personal", "projectKeys": ["project"]}]},
         }),
         serde_json::json!({
-            "schema": "meetai.scope.v1",
-            "library": {"projectKey": "project"},
+            "schema": "meetai.scope.v2",
+            "library": {"selections": [{"kind": "personal", "projectKeys": ["project"]}]},
             "extra": true,
         }),
         serde_json::json!({

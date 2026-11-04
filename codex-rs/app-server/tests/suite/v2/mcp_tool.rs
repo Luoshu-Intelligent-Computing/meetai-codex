@@ -474,9 +474,9 @@ async fn meetai_mcp_tool_call_projects_current_application_library_scope() -> Re
         &thread.id,
         first_call_id,
         Some(json!({
-            "schema": "meetai.scope.v1",
+            "schema": "meetai.scope.v2",
             "meeting": {"id": "meeting-one"},
-            "library": {"projectKey": "project-one", "documentIds": ["doc-one"]}
+            "library": {"selections": [{"kind": "personal", "projectKeys": ["project-one"], "documentIds": ["doc-one"]}]}
         })),
     )
     .await?;
@@ -498,7 +498,7 @@ async fn meetai_mcp_tool_call_projects_current_application_library_scope() -> Re
         &thread.id,
         third_call_id,
         Some(json!({
-            "schema": "meetai.scope.v1",
+            "schema": "meetai.scope.v2",
             "meeting": {"id": "meeting-only"}
         })),
     )
@@ -509,9 +509,9 @@ async fn meetai_mcp_tool_call_projects_current_application_library_scope() -> Re
     assert_eq!(
         calls[0].get(MEETAI_LIBRARY_SCOPE_META_KEY),
         Some(&json!({
-            "schema": "meetai.scope.v1",
+            "schema": "meetai.scope.v2",
             "meeting": {"id": "meeting-one"},
-            "library": {"projectKey": "project-one", "documentIds": ["doc-one"]}
+            "library": {"selections": [{"kind": "personal", "projectKeys": ["project-one"], "documentIds": ["doc-one"]}]}
         }))
     );
     assert_eq!(
@@ -602,12 +602,12 @@ async fn meetai_mcp_tool_call_freezes_library_scope_before_approval() -> Result<
         .await?;
 
     let scope_a = json!({
-        "schema": "meetai.scope.v1",
-        "library": {"projectKey": "project-a", "documentIds": ["document-a"]}
+        "schema": "meetai.scope.v2",
+        "library": {"selections": [{"kind": "personal", "projectKeys": ["project-a"], "documentIds": ["document-a"]}]}
     });
     let scope_b = json!({
-        "schema": "meetai.scope.v1",
-        "library": {"projectKey": "project-b", "documentIds": ["document-b"]}
+        "schema": "meetai.scope.v2",
+        "library": {"selections": [{"kind": "personal", "projectKeys": ["project-b"], "documentIds": ["document-b"]}]}
     });
     let TurnStartResponse { turn } = mcp
         .request(|request_id| ClientRequest::TurnStart {
@@ -700,8 +700,8 @@ async fn application_library_scope_is_not_sent_to_non_meetai_mcp_servers() -> Re
         &thread.id,
         call_id,
         Some(json!({
-            "schema": "meetai.scope.v1",
-            "library": {"projectKey": "private-project", "documentIds": ["private-doc"]}
+            "schema": "meetai.scope.v2",
+            "library": {"selections": [{"kind": "personal", "projectKeys": ["private-project"], "documentIds": ["private-doc"]}]}
         })),
     )
     .await?;
@@ -718,19 +718,19 @@ async fn application_library_scope_is_not_sent_to_non_meetai_mcp_servers() -> Re
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[test_case("not-json"; "malformed JSON")]
 #[test_case("[]"; "non-object JSON")]
-#[test_case(r#"{"schema":"meetai.scope.v0","library":{"projectKey":"project"}}"#; "unsupported schema")]
-#[test_case(r#"{"schema":"meetai.scope.v1","library":"project"}"#; "library is not an object")]
-#[test_case(r#"{"schema":"meetai.scope.v1","library":null}"#; "library is null")]
-#[test_case(r#"{"schema":"meetai.scope.v1","library":{}}"#; "empty library")]
-#[test_case(r#"{"schema":"meetai.scope.v1","library":{"projectKey":""}}"#; "empty project key")]
-#[test_case(r#"{"schema":"meetai.scope.v1","library":{"documentIds":[]}}"#; "empty document ids")]
-#[test_case(r#"{"schema":"meetai.scope.v1","library":{"documentIds":["document","document"]}}"#; "duplicate document ids")]
-#[test_case(r#"{"schema":"meetai.scope.v1","library":{"documentIds":["document",42]}}"#; "non string document id")]
-#[test_case(r#"{"schema":"meetai.scope.v1","library":{"projectKey":"project","unknown":true}}"#; "unknown library field")]
-#[test_case(r#"{"schema":"meetai.scope.v1","meeting":{},"library":{"projectKey":"project"}}"#; "empty meeting")]
-#[test_case(r#"{"schema":"meetai.scope.v1","meeting":{"id":"meeting","unknown":true},"library":{"projectKey":"project"}}"#; "unknown meeting field")]
-#[test_case(r#"{"schema":"meetai.scope.v1","library":{"projectKey":"project"},"unknown":true}"#; "unknown scope field")]
-#[test_case(r#"{"schema":"meetai.scope.v2","library":{"selections":[]}}"#; "empty selections")]
+#[test_case(r#"{"schema":"meetai.scope.v1","library":{"projectKey":"project"}}"#; "removed v1 schema")]
+#[test_case(r#"{"schema":"meetai.scope.v0","library": {"selections": [{"kind": "personal", "projectKeys": ["project"]}]}}"#; "unsupported schema")]
+#[test_case(r#"{"schema":"meetai.scope.v2","library":"project"}"#; "library is not an object")]
+#[test_case(r#"{"schema":"meetai.scope.v2","library":null}"#; "library is null")]
+#[test_case(r#"{"schema":"meetai.scope.v2","library":{}}"#; "empty library")]
+#[test_case(r#"{"schema":"meetai.scope.v2","library": {"selections": [{"kind": "personal", "projectKeys": [""]}]}}"#; "empty project key")]
+#[test_case(r#"{"schema":"meetai.scope.v2","library": {"selections": [{"kind": "personal", "documentIds":[]}]}}"#; "empty document ids")]
+#[test_case(r#"{"schema":"meetai.scope.v2","library": {"selections": [{"kind": "personal", "documentIds":["document","document"]}]}}"#; "duplicate document ids")]
+#[test_case(r#"{"schema":"meetai.scope.v2","library": {"selections": [{"kind": "personal", "documentIds":["document",42]}]}}"#; "non string document id")]
+#[test_case(r#"{"schema":"meetai.scope.v2","library": {"selections": [{"kind": "personal", "projectKeys": ["project"],"unknown":true}]}}"#; "unknown library field")]
+#[test_case(r#"{"schema":"meetai.scope.v2","meeting":{},"library": {"selections": [{"kind": "personal", "projectKeys": ["project"]}]}}"#; "empty meeting")]
+#[test_case(r#"{"schema":"meetai.scope.v2","meeting":{"id":"meeting","unknown":true},"library": {"selections": [{"kind": "personal", "projectKeys": ["project"]}]}}"#; "unknown meeting field")]
+#[test_case(r#"{"schema":"meetai.scope.v2","library": {"selections": [{"kind": "personal", "projectKeys": ["project"]}]},"unknown":true}"#; "unknown scope field")]
 #[test_case(r#"{"schema":"meetai.scope.v2","library":{"selections":[{"kind":"personal","libraryId":"forbidden"}]}}"#; "personal selection with library id")]
 #[test_case(r#"{"schema":"meetai.scope.v2","library":{"selections":[{"kind":"shared","projectKeys":["project"]}]}}"#; "shared selection without library id")]
 #[test_case(r#"{"schema":"meetai.scope.v2","library":{"selections":[{"kind":"shared","libraryId":"library","documentIds":["document","document"]}]}}"#; "v2 duplicate document ids")]

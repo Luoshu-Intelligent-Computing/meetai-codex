@@ -125,7 +125,6 @@ const MCP_TOOL_CALL_EVENT_RESULT_MAX_BYTES: usize = DEFAULT_OUTPUT_BYTES_CAP;
 const MEETAI_RESOURCE_MCP_SERVER_NAME: &str = "meetai_resource";
 const MEETAI_APPLICATION_CONTEXT_KEY: &str = "application";
 const MEETAI_LIBRARY_SCOPE_META_KEY: &str = "meetai/library_scope";
-const MEETAI_LIBRARY_SCOPE_SCHEMA_V1: &str = "meetai.scope.v1";
 const MEETAI_LIBRARY_SCOPE_SCHEMA_V2: &str = "meetai.scope.v2";
 const MEETAI_SELECTED_SOURCES_CONTEXT_KEY: &str = "selected_sources";
 const MEETAI_SELECTED_SOURCES_META_KEY: &str = "meetai/selected_sources";
@@ -1115,30 +1114,9 @@ fn validate_meetai_library_scope(
     }
 
     match schema {
-        MEETAI_LIBRARY_SCOPE_SCHEMA_V1 => validate_meetai_library_scope_v1(library),
         MEETAI_LIBRARY_SCOPE_SCHEMA_V2 => validate_meetai_library_scope_v2(library),
         _ => anyhow::bail!("MeetAI library scope is invalid"),
     }
-}
-
-fn validate_meetai_library_scope_v1(library: &JsonValue) -> anyhow::Result<()> {
-    let library = library
-        .as_object()
-        .ok_or_else(|| anyhow::anyhow!("MeetAI library scope is invalid"))?;
-    validate_meetai_scope_keys(library, &["projectKey", "documentIds"])?;
-    let project_key = library.get("projectKey");
-    let document_ids = library.get("documentIds");
-    if project_key.is_none() && document_ids.is_none() {
-        anyhow::bail!("MeetAI library scope is invalid");
-    }
-    if let Some(project_key) = project_key {
-        validate_meetai_scope_string(project_key)?;
-    }
-    if let Some(document_ids) = document_ids {
-        validate_meetai_scope_string_list(document_ids)?;
-    }
-
-    Ok(())
 }
 
 fn validate_meetai_library_scope_v2(library: &JsonValue) -> anyhow::Result<()> {
