@@ -117,9 +117,6 @@ fn meetai_library_scope_v2_preserves_independent_library_selections() {
             ]
         }
     });
-    let scope_object = scope.as_object().expect("scope fixture is an object");
-    validate_meetai_library_scope(scope_object, scope_object.get("library").unwrap())
-        .expect("valid v2 scope should be accepted");
 
     let result = augment_meetai_library_scope_request_meta(None, &Some(scope.clone()))
         .expect("v2 scope should be preserved in the MCP metadata");
@@ -135,107 +132,10 @@ fn meetai_library_scope_v2_preserves_explicit_disabled_library() {
         "schema": "meetai.scope.v2",
         "library": {"selections": []},
     });
-    let scope_object = scope.as_object().unwrap();
-    validate_meetai_library_scope(scope_object, &scope["library"])
-        .expect("empty selections explicitly disable the library");
     assert_eq!(
         augment_meetai_library_scope_request_meta(None, &Some(scope.clone())).unwrap(),
         Some(serde_json::json!({MEETAI_LIBRARY_SCOPE_META_KEY: scope}))
     );
-}
-
-#[test]
-fn meetai_library_scope_validation_rejects_unknown_and_malformed_fields() {
-    let invalid_scopes = [
-        serde_json::json!({
-            "schema": "meetai.scope.v2",
-            "library": null,
-        }),
-        serde_json::json!({
-            "schema": "meetai.scope.v2",
-            "library": {"selections": [{"kind": "personal", "projectKeys": ["project"], "extra": true}]},
-        }),
-        serde_json::json!({
-            "schema": "meetai.scope.v2",
-            "library": {"selections": [{"kind": "personal", "documentIds": ["document", 42]}]},
-        }),
-        serde_json::json!({
-            "schema": "meetai.scope.v2",
-            "meeting": {},
-            "library": {"selections": [{"kind": "personal", "projectKeys": ["project"]}]},
-        }),
-        serde_json::json!({
-            "schema": "meetai.scope.v2",
-            "meeting": {"id": "meeting", "extra": true},
-            "library": {"selections": [{"kind": "personal", "projectKeys": ["project"]}]},
-        }),
-        serde_json::json!({
-            "schema": "meetai.scope.v2",
-            "library": {"selections": [{"kind": "personal", "projectKeys": ["project"]}]},
-            "extra": true,
-        }),
-        serde_json::json!({
-            "schema": "meetai.scope.v2",
-            "library": {"selections": [{"kind": "personal", "libraryId": "forbidden"}]},
-        }),
-        serde_json::json!({
-            "schema": "meetai.scope.v2",
-            "library": {"selections": [
-                {"kind": "personal", "projectKeys": ["project-a"]},
-                {"kind": "personal", "documentIds": ["document-a"]}
-            ]},
-        }),
-        serde_json::json!({
-            "schema": "meetai.scope.v2",
-            "library": {"selections": [{"kind": "shared", "projectKeys": ["project-a"]}]},
-        }),
-        serde_json::json!({
-            "schema": "meetai.scope.v2",
-            "library": {"selections": [
-                {"kind": "shared", "libraryId": "library-a", "documentIds": ["document-a"]},
-                {"kind": "shared", "libraryId": "library-a", "projectKeys": ["project-a"]}
-            ]},
-        }),
-        serde_json::json!({
-            "schema": "meetai.scope.v2",
-            "library": {"selections": [{"kind": "shared", "libraryId": "library-a", "documentIds": ["document-a", "document-a"]}]},
-        }),
-    ];
-
-    for scope in invalid_scopes {
-        let scope = scope.as_object().expect("scope fixture is an object");
-        assert!(validate_meetai_library_scope(scope, scope.get("library").unwrap()).is_err());
-    }
-}
-
-#[test]
-fn meetai_selected_sources_validation_accepts_contract_shape_only() {
-    let valid = serde_json::json!({
-        "schema": "meetai.selected_sources.v1",
-        "document_ids": ["document-a"],
-        "task_ids": ["task-a", "task-b"],
-    });
-    assert!(validate_meetai_selected_sources(&valid).is_ok());
-    assert!(
-        validate_meetai_selected_sources(&serde_json::json!({
-            "schema": "meetai.selected_sources.v1",
-            "task_ids": ["task-a"],
-        }))
-        .is_ok()
-    );
-
-    let too_many_tasks: Vec<String> = (0..6).map(|index| format!("task-{index}")).collect();
-    let invalid = [
-        serde_json::json!({"schema": "meetai.selected_sources.v1"}),
-        serde_json::json!({"schema": "other", "task_ids": ["task-a"]}),
-        serde_json::json!({"schema": "meetai.selected_sources.v1", "task_ids": []}),
-        serde_json::json!({"schema": "meetai.selected_sources.v1", "task_ids": ["task-a", "task-a"]}),
-        serde_json::json!({"schema": "meetai.selected_sources.v1", "task_ids": too_many_tasks}),
-        serde_json::json!({"schema": "meetai.selected_sources.v1", "task_ids": ["task-a"], "extra": 1}),
-    ];
-    for value in invalid {
-        assert!(validate_meetai_selected_sources(&value).is_err(), "{value}");
-    }
 }
 
 #[test]

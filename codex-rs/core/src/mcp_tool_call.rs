@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::collections::HashSet;
 use std::time::Duration;
 use std::time::Instant;
 
@@ -125,14 +124,8 @@ const MCP_TOOL_CALL_EVENT_RESULT_MAX_BYTES: usize = DEFAULT_OUTPUT_BYTES_CAP;
 const MEETAI_RESOURCE_MCP_SERVER_NAME: &str = "meetai_resource";
 const MEETAI_APPLICATION_CONTEXT_KEY: &str = "application";
 const MEETAI_LIBRARY_SCOPE_META_KEY: &str = "meetai/library_scope";
-const MEETAI_LIBRARY_SCOPE_SCHEMA_V2: &str = "meetai.scope.v2";
 const MEETAI_SELECTED_SOURCES_CONTEXT_KEY: &str = "selected_sources";
 const MEETAI_SELECTED_SOURCES_META_KEY: &str = "meetai/selected_sources";
-const MEETAI_SELECTED_SOURCES_SCHEMA_V1: &str = "meetai.selected_sources.v1";
-/// Only these tools accept `meetai/selected_sources`; the server rejects it elsewhere.
-const MEETAI_SELECTED_SOURCES_TOOLS: &[&str] = &["presentation.generate", "document.generate"];
-const MEETAI_SELECTED_SOURCES_MAX_DOCUMENTS: usize = 8;
-const MEETAI_SELECTED_SOURCES_MAX_TASKS: usize = 5;
 
 /// Handles the specified tool call and dispatches the appropriate MCP tool-call
 /// item lifecycle events to the `Session`.
@@ -1002,11 +995,9 @@ async fn snapshot_meetai_library_scope(
     };
     // Sent separately as `meetai/selected_sources`, never inside the library scope.
     scope.remove(MEETAI_SELECTED_SOURCES_CONTEXT_KEY);
-    let Some(library) = scope.get("library") else {
+    if !scope.contains_key("library") {
         return Ok(None);
-    };
-
-    validate_meetai_library_scope(&scope, library)?;
+    }
 
     Ok(Some(JsonValue::Object(scope)))
 }
@@ -1016,9 +1007,8 @@ async fn snapshot_meetai_selected_sources(
     server: &str,
     tool_name: &str,
 ) -> anyhow::Result<Option<JsonValue>> {
-    if server != MEETAI_RESOURCE_MCP_SERVER_NAME
-        || !MEETAI_SELECTED_SOURCES_TOOLS.contains(&tool_name)
-    {
+    let _ = tool_name;
+    if server != MEETAI_RESOURCE_MCP_SERVER_NAME {
         return Ok(None);
     }
     let Some(application_context) = session
@@ -1035,42 +1025,9 @@ async fn snapshot_meetai_selected_sources(
     let Some(selected_sources) = application.remove(MEETAI_SELECTED_SOURCES_CONTEXT_KEY) else {
         return Ok(None);
     };
-    validate_meetai_selected_sources(&selected_sources)?;
     Ok(Some(selected_sources))
 }
 
-fn validate_meetai_selected_sources(value: &JsonValue) -> anyhow::Result<()> {
-    let invalid = || anyhow::anyhow!("MeetAI selected sources are invalid");
-    let sources = value.as_object().ok_or_else(invalid)?;
-    if sources
-        .keys()
-        .any(|key| !["schema", "document_ids", "task_ids"].contains(&key.as_str()))
-    {
-        return Err(invalid());
-    }
-    if sources.get("schema").and_then(JsonValue::as_str) != Some(MEETAI_SELECTED_SOURCES_SCHEMA_V1)
-    {
-        return Err(invalid());
-    }
-    let mut has_source = false;
-    for (key, max) in [
-        ("document_ids", MEETAI_SELECTED_SOURCES_MAX_DOCUMENTS),
-        ("task_ids", MEETAI_SELECTED_SOURCES_MAX_TASKS),
-    ] {
-        let Some(ids) = sources.get(key) else {
-            continue;
-        };
-        validate_meetai_scope_string_list(ids).map_err(|_| invalid())?;
-        if ids.as_array().map_or(0, Vec::len) > max {
-            return Err(invalid());
-        }
-        has_source = true;
-    }
-    if !has_source {
-        return Err(invalid());
-    }
-    Ok(())
-}
 
 fn augment_meetai_selected_sources_request_meta(
     mut meta: Option<JsonValue>,
@@ -1091,131 +1048,6 @@ fn augment_meetai_selected_sources_request_meta(
     Ok(meta)
 }
 
-fn validate_meetai_library_scope(
-    scope: &serde_json::Map<String, JsonValue>,
-    library: &JsonValue,
-) -> anyhow::Result<()> {
-    validate_meetai_scope_keys(scope, &["schema", "meeting", "library"])?;
-    let schema = scope
-        .get("schema")
-        .and_then(JsonValue::as_str)
-        .ok_or_else(|| anyhow::anyhow!("MeetAI library scope is invalid"))?;
-
-    if let Some(meeting) = scope.get("meeting") {
-        let meeting = meeting
-            .as_object()
-            .ok_or_else(|| anyhow::anyhow!("MeetAI library scope is invalid"))?;
-        validate_meetai_scope_keys(meeting, &["id"])?;
-        validate_meetai_scope_string(
-            meeting
-                .get("id")
-                .ok_or_else(|| anyhow::anyhow!("MeetAI library scope is invalid"))?,
-        )?;
-    }
-
-    match schema {
-        MEETAI_LIBRARY_SCOPE_SCHEMA_V2 => validate_meetai_library_scope_v2(library),
-        _ => anyhow::bail!("MeetAI library scope is invalid"),
-    }
-}
-
-fn validate_meetai_library_scope_v2(library: &JsonValue) -> anyhow::Result<()> {
-    let library = library
-        .as_object()
-        .ok_or_else(|| anyhow::anyhow!("MeetAI library scope is invalid"))?;
-    validate_meetai_scope_keys(library, &["selections"])?;
-    let selections = library
-        .get("selections")
-        .and_then(JsonValue::as_array)
-        .ok_or_else(|| anyhow::anyhow!("MeetAI library scope is invalid"))?;
-
-    let mut has_personal_selection = false;
-    let mut shared_library_ids = HashSet::with_capacity(selections.len());
-    for selection in selections {
-        let selection = selection
-            .as_object()
-            .ok_or_else(|| anyhow::anyhow!("MeetAI library scope is invalid"))?;
-        let kind = selection
-            .get("kind")
-            .and_then(JsonValue::as_str)
-            .ok_or_else(|| anyhow::anyhow!("MeetAI library scope is invalid"))?;
-        match kind {
-            "personal" => {
-                validate_meetai_scope_keys(selection, &["kind", "projectKeys", "documentIds"])?;
-                if has_personal_selection {
-                    anyhow::bail!("MeetAI library scope is invalid");
-                }
-                has_personal_selection = true;
-                validate_meetai_v2_selection_narrowing(selection)?;
-            }
-            "shared" => {
-                validate_meetai_scope_keys(
-                    selection,
-                    &["kind", "libraryId", "projectKeys", "documentIds"],
-                )?;
-                let library_id = validate_meetai_scope_string(
-                    selection
-                        .get("libraryId")
-                        .ok_or_else(|| anyhow::anyhow!("MeetAI library scope is invalid"))?,
-                )?;
-                if !shared_library_ids.insert(library_id) {
-                    anyhow::bail!("MeetAI library scope is invalid");
-                }
-                validate_meetai_v2_selection_narrowing(selection)?;
-            }
-            _ => anyhow::bail!("MeetAI library scope is invalid"),
-        }
-    }
-
-    Ok(())
-}
-
-fn validate_meetai_v2_selection_narrowing(
-    selection: &serde_json::Map<String, JsonValue>,
-) -> anyhow::Result<()> {
-    for key in ["projectKeys", "documentIds"] {
-        if let Some(values) = selection.get(key) {
-            validate_meetai_scope_string_list(values)?;
-        }
-    }
-    Ok(())
-}
-
-fn validate_meetai_scope_string_list(values: &JsonValue) -> anyhow::Result<()> {
-    let values = values
-        .as_array()
-        .filter(|values| !values.is_empty())
-        .ok_or_else(|| anyhow::anyhow!("MeetAI library scope is invalid"))?;
-    let mut unique_values = HashSet::with_capacity(values.len());
-    for value in values {
-        let value = validate_meetai_scope_string(value)?;
-        if !unique_values.insert(value) {
-            anyhow::bail!("MeetAI library scope is invalid");
-        }
-    }
-    Ok(())
-}
-
-fn validate_meetai_scope_keys(
-    value: &serde_json::Map<String, JsonValue>,
-    allowed_keys: &[&str],
-) -> anyhow::Result<()> {
-    if value
-        .keys()
-        .any(|key| !allowed_keys.contains(&key.as_str()))
-    {
-        anyhow::bail!("MeetAI library scope is invalid");
-    }
-    Ok(())
-}
-
-fn validate_meetai_scope_string(value: &JsonValue) -> anyhow::Result<&str> {
-    let value = value
-        .as_str()
-        .filter(|value| !value.trim().is_empty())
-        .ok_or_else(|| anyhow::anyhow!("MeetAI library scope is invalid"))?;
-    Ok(value)
-}
 
 fn augment_meetai_library_scope_request_meta(
     mut meta: Option<JsonValue>,
