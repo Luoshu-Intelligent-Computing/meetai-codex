@@ -531,3 +531,202 @@ async fn refresh_retry_rechecks_deadline_and_redirects() {
     }];
     assert_eq!(retry, &expected_retry);
 }
+
+#[tokio::test]
+async fn concurrent_rejected_mcp_methods_share_refresh_and_preserve_requests() {
+    use codex_exec_server::RouteAwareHttpClient;
+    use codex_http_client::HttpClientFactory;
+    use codex_http_client::OutboundProxyPolicy;
+    use tokio::sync::Barrier;
+
+    for method in ["POST", "GET", "DELETE"] {
+        let temp = tempfile::tempdir().expect("helper directory");
+        let command = if cfg!(windows) {
+            r#"echo x>>invocations & if exist invoked (echo {"Authorization":"Bearer fresh"}) else (type nul > invoked & echo {"Authorization":"Bearer old"})"#
+        } else {
+            r#"echo x >> invocations; if [ -e invoked ]; then printf '{"Authorization":"Bearer fresh"}'; else touch invoked; printf '{"Authorization":"Bearer old"}'; fi"#
+        };
+        let client = HttpHeadersClient {
+            inner: Arc::new(RouteAwareHttpClient::new(HttpClientFactory::new(
+                OutboundProxyPolicy::ReqwestDefault,
+            ))),
+            provider: HttpHeadersProvider::new(
+                "http://example.com/mcp",
+                command,
+                temp.path().to_path_buf(),
+            )
+            .expect("provider"),
+        };
+        let requests = Mutex::new(Vec::new());
+        let barrier = Barrier::new(/*n*/ 2);
+        let run = |request_id: &str| {
+            client.request(
+                HttpRequestParams {
+                    method: method.to_string(),
+                    url: "http://example.com/mcp".to_string(),
+                    headers: vec![
+                        HttpHeader {
+                            name: "Mcp-Session-Id".into(),
+                            value: "existing-session".into(),
+                            value_env_var: None,
+                        },
+                        HttpHeader {
+                            name: "Last-Event-ID".into(),
+                            value: "last-event".into(),
+                            value_env_var: None,
+                        },
+                    ],
+                    body: (method == "POST").then(|| b"original tool request".to_vec().into()),
+                    timeout_ms: Some(5_000),
+                    redirect_policy: HttpRedirectPolicy::Stop,
+                    request_id: request_id.to_string(),
+                    stream_response: method == "GET",
+                },
+                |params| {
+                    let stale = params
+                        .headers
+                        .iter()
+                        .any(|header| header.value == "Bearer old");
+                    requests.lock().expect("requests lock").push(params);
+                    let barrier = &barrier;
+                    async move {
+                        if stale {
+                            barrier.wait().await;
+                        }
+                        Ok(HttpRequestResponse {
+                            status: if stale { 401 } else { 204 },
+                            headers: Vec::new(),
+                            body: Vec::new().into(),
+                        })
+                    }
+                    .boxed()
+                },
+                |response| response,
+            )
+        };
+        let (left, right) = tokio::join!(run("left"), run("right"));
+        assert_eq!((left.unwrap().status, right.unwrap().status), (204, 204));
+        let requests = requests.into_inner().unwrap();
+        assert_eq!(requests.len(), 4);
+        for request_id in ["left", "right"] {
+            let pair: Vec<_> = requests
+                .iter()
+                .filter(|request| request.request_id == request_id)
+                .collect();
+            let mut expected = pair[0].clone();
+            expected.timeout_ms = pair[1].timeout_ms;
+            assert!(expected.timeout_ms <= pair[0].timeout_ms);
+            expected
+                .headers
+                .iter_mut()
+                .find(|header| header.name == "authorization")
+                .unwrap()
+                .value = "Bearer fresh".into();
+            assert_eq!(pair[1], &expected);
+        }
+        assert_eq!(
+            std::fs::read_to_string(temp.path().join("invocations"))
+                .unwrap()
+                .lines()
+                .count(),
+            2
+        );
+    }
+}
+
+#[tokio::test]
+async fn get_delete_refresh_only_401_and_retry_only_changed_headers_once() {
+    use codex_exec_server::RouteAwareHttpClient;
+    use codex_http_client::HttpClientFactory;
+    use codex_http_client::OutboundProxyPolicy;
+
+    for method in ["GET", "DELETE"] {
+        for (changed, status, expected_requests, expected_helpers) in
+            [(false, 401, 1, 2), (true, 401, 2, 2), (true, 403, 1, 1)]
+        {
+            let temp = tempfile::tempdir().expect("helper directory");
+            let command = if cfg!(windows) {
+                if changed {
+                    r#"echo x>>invocations & if exist invoked (echo {"Authorization":"Bearer fresh"}) else (type nul > invoked & echo {"Authorization":"Bearer old"})"#
+                } else {
+                    r#"echo x>>invocations & echo {"Authorization":"Bearer old"}"#
+                }
+            } else if changed {
+                r#"echo x >> invocations; if [ -e invoked ]; then printf '{"Authorization":"Bearer fresh"}'; else touch invoked; printf '{"Authorization":"Bearer old"}'; fi"#
+            } else {
+                r#"echo x >> invocations; printf '{"Authorization":"Bearer old"}'"#
+            };
+            let client = HttpHeadersClient {
+                inner: Arc::new(RouteAwareHttpClient::new(HttpClientFactory::new(
+                    OutboundProxyPolicy::ReqwestDefault,
+                ))),
+                provider: HttpHeadersProvider::new(
+                    "http://example.com/mcp",
+                    command,
+                    temp.path().to_path_buf(),
+                )
+                .unwrap(),
+            };
+            let requests = Mutex::new(Vec::new());
+            let response = client
+                .request(
+                    HttpRequestParams {
+                        method: method.into(),
+                        url: "http://example.com/mcp".into(),
+                        headers: Vec::new(),
+                        body: None,
+                        timeout_ms: Some(5_000),
+                        redirect_policy: HttpRedirectPolicy::Stop,
+                        request_id: "mcp-request".into(),
+                        stream_response: method == "GET",
+                    },
+                    |params| {
+                        requests.lock().unwrap().push(params);
+                        async move {
+                            Ok(HttpRequestResponse {
+                                status,
+                                headers: vec![HttpHeader {
+                                    name: "WWW-Authenticate".into(),
+                                    value: "Bearer realm=oauth".into(),
+                                    value_env_var: None,
+                                }],
+                                body: b"original challenge".to_vec().into(),
+                            })
+                        }
+                        .boxed()
+                    },
+                    |response| response,
+                )
+                .await
+                .unwrap();
+            assert_eq!(response.status, status);
+            assert_eq!(response.body.0, b"original challenge");
+            assert_eq!(response.headers[0].value, "Bearer realm=oauth");
+            assert_eq!(requests.into_inner().unwrap().len(), expected_requests);
+            assert_eq!(
+                std::fs::read_to_string(temp.path().join("invocations"))
+                    .unwrap()
+                    .lines()
+                    .count(),
+                expected_helpers
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn helper_can_finish_after_the_old_ten_second_budget() {
+    let temp = tempfile::tempdir().expect("helper directory");
+    let command = if cfg!(windows) {
+        r#"ping -n 12 127.0.0.1 >nul & echo {"Authorization":"Bearer fixture"}"#
+    } else {
+        r#"sleep 11; printf '{"Authorization":"Bearer fixture"}'"#
+    };
+    let provider =
+        HttpHeadersProvider::new("http://example.com/mcp", command, temp.path().to_path_buf())
+            .unwrap();
+    assert_eq!(
+        provider.headers().await.unwrap().values["authorization"],
+        "Bearer fixture"
+    );
+}

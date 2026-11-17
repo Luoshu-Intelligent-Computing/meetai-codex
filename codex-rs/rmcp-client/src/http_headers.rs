@@ -40,7 +40,7 @@ use url::Url;
 use crate::utils::create_env_for_mcp_server;
 use crate::www_authenticate::insufficient_scope_challenge;
 
-const HELPER_TIMEOUT: Duration = Duration::from_secs(10);
+const HELPER_TIMEOUT: Duration = Duration::from_secs(20);
 const MAX_HELPER_OUTPUT_BYTES: usize = 64 * 1024;
 type CachedHeaders = Shared<BoxFuture<'static, std::result::Result<Arc<HeaderMap>, Arc<str>>>>;
 
@@ -213,8 +213,8 @@ impl HttpHeadersProvider {
     }
 }
 
-/// Refreshes helper headers once after a same-origin POST returns 401/403, retrying only
-/// when helper-provided values change. OAuth challenges survive failed or unchanged refreshes.
+/// Refreshes helper headers once after a same-origin POST returns 401/403 or GET/DELETE returns 401,
+/// retrying only when helper-provided values change. OAuth challenges survive failed or unchanged refreshes.
 /// Helper Authorization is used only when the request has no explicit bearer/OAuth credential.
 /// The helper is a short-lived process; independently managed daemons remain caller-owned.
 pub fn with_http_headers_helper(
@@ -319,7 +319,9 @@ impl HttpHeadersClient {
         response: &HttpRequestResponse,
     ) -> Option<HttpRequestParams> {
         if !matches!(response.status, 401 | 403)
-            || response.status == 403 && insufficient_scope_challenge(&response.headers).is_some()
+            || response.status == 403
+                && (!params.method.eq_ignore_ascii_case("POST")
+                    || insufficient_scope_challenge(&response.headers).is_some())
         {
             return None;
         }
@@ -360,9 +362,9 @@ impl HttpHeadersClient {
         // OAuth validates redirect responses itself; only intercept MCP replay.
         let mcp_redirect_was_stopped = params.redirect_policy == HttpRedirectPolicy::Stop
             && !params.request_id.starts_with("oauth-request-");
-        let original_headers = params
-            .method
-            .eq_ignore_ascii_case("POST")
+        let original_headers = ["POST", "GET", "DELETE"]
+            .iter()
+            .any(|method| params.method.eq_ignore_ascii_case(method))
             .then(|| params.headers.clone());
         let (params, headers, deadline) = self.prepare_request(params).await?;
         let original = original_headers
@@ -502,7 +504,7 @@ async fn run_helper(command: &str, cwd: &Path) -> Result<HeaderMap> {
         Ok(output)
     })
     .await
-    .map_err(|_| anyhow!("MCP HTTP headers helper timed out after 10 seconds"))??;
+    .map_err(|_| anyhow!("MCP HTTP headers helper timed out after 20 seconds"))??;
 
     parse_helper_output(output)
 }
