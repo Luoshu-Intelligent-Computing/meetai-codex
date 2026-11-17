@@ -1028,7 +1028,6 @@ async fn snapshot_meetai_selected_sources(
     Ok(Some(selected_sources))
 }
 
-
 fn augment_meetai_selected_sources_request_meta(
     mut meta: Option<JsonValue>,
     selected_sources: &Option<JsonValue>,
@@ -1047,7 +1046,6 @@ fn augment_meetai_selected_sources_request_meta(
     );
     Ok(meta)
 }
-
 
 fn augment_meetai_library_scope_request_meta(
     mut meta: Option<JsonValue>,

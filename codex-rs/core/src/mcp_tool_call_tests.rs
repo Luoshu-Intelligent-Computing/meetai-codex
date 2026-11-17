@@ -1348,6 +1348,7 @@ async fn mcp_tool_call_request_meta_uses_the_issuing_step(
         build_mcp_tool_call_request_meta(&step_b, "node_repl", "call-b", /*metadata*/ None),
         Some(serde_json::json!({
             "callId": "call-b",
+            "progressToken": "call-b",
             crate::X_CODEX_TURN_METADATA_HEADER: expected,
             CONFIRMATION_POLICIES_META_KEY: {},
         })),
@@ -1381,6 +1382,7 @@ async fn guardian_mcp_tool_call_request_meta_excludes_actor_confirmation_policy(
         });
         let expected = Some(serde_json::json!({
             "callId": "call-guardian",
+            "progressToken": "call-guardian",
             crate::X_CODEX_TURN_METADATA_HEADER: expected_mcp_turn_metadata(&turn_context),
         }));
         let step_context = StepContext::for_test(Arc::new(turn_context));
