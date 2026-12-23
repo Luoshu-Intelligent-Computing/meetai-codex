@@ -94,6 +94,7 @@ const WRITE_ROOT_ALLOW_MASK: u32 =
     FILE_GENERIC_READ | FILE_GENERIC_WRITE | FILE_GENERIC_EXECUTE | DELETE;
 
 mod sandbox_users;
+#[cfg(not(feature = "meetai-standalone-sandbox"))]
 mod setup_runtime_bin;
 use read_acl_mutex::acquire_read_acl_mutex;
 use read_acl_mutex::read_acl_mutex_exists;
@@ -978,6 +979,7 @@ fn run_setup_full(payload: &Payload, log: &mut dyn Write, sbx_dir: &Path) -> Res
         }
     }
 
+    #[cfg(not(feature = "meetai-standalone-sandbox"))]
     if refresh_only {
         setup_runtime_bin::ensure_codex_app_runtime_paths_readable(
             sandbox_group_psid,
@@ -1205,8 +1207,8 @@ mod tests {
     pub(super) fn payload_json() -> serde_json::Value {
         json!({
             "version": SETUP_VERSION,
-            "offline_username": "CodexSandboxOffline",
-            "online_username": "CodexSandboxOnline",
+            "offline_username": crate::OFFLINE_USERNAME,
+            "online_username": crate::ONLINE_USERNAME,
             "codex_home": "C:\\codex-home",
             "command_cwd": "C:\\workspace",
             "read_roots": [],

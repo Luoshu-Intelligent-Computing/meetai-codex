@@ -5,11 +5,13 @@ use anyhow::Context;
 use anyhow::Result;
 use anyhow::bail;
 use anyhow::ensure;
+#[cfg(any(test, not(feature = "meetai-standalone-sandbox")))]
 use std::ffi::OsStr;
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
 use std::path::Path;
 use std::path::PathBuf;
+#[cfg(any(test, not(feature = "meetai-standalone-sandbox")))]
 use std::sync::OnceLock;
 use windows_sys::Win32::Foundation::APPMODEL_ERROR_NO_PACKAGE;
 use windows_sys::Win32::Foundation::ERROR_INSUFFICIENT_BUFFER;
@@ -31,12 +33,20 @@ unsafe extern "system" {
 
 /// Capture the startup request once; this flag never authorizes a package or process.
 pub fn registered_core_requested() -> bool {
-    static REQUESTED: OnceLock<bool> = OnceLock::new();
-    *REQUESTED.get_or_init(|| {
-        requested_value(std::env::var_os("CODEX_WINDOWS_REGISTERED_CORE").as_deref())
-    })
+    #[cfg(feature = "meetai-standalone-sandbox")]
+    {
+        return false;
+    }
+    #[cfg(not(feature = "meetai-standalone-sandbox"))]
+    {
+        static REQUESTED: OnceLock<bool> = OnceLock::new();
+        *REQUESTED.get_or_init(|| {
+            requested_value(std::env::var_os("CODEX_WINDOWS_REGISTERED_CORE").as_deref())
+        })
+    }
 }
 
+#[cfg(any(test, not(feature = "meetai-standalone-sandbox")))]
 fn requested_value(value: Option<&OsStr>) -> bool {
     value == Some(OsStr::new("1"))
 }

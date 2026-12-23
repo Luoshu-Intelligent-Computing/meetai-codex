@@ -122,3 +122,18 @@ pub(super) const FILTER_SPECS: &[FilterSpec] = &[
         conditions: &[ConditionSpec::User, ConditionSpec::RemotePort(139)],
     },
 ];
+
+pub(super) fn filter_name(name: &str) -> String {
+    if cfg!(feature = "meetai-standalone-sandbox") {
+        name.replacen("codex_wfp_", "meetai_wfp_", 1)
+    } else {
+        name.to_owned()
+    }
+}
+
+pub(super) fn filter_key(mut key: GUID) -> GUID {
+    if cfg!(feature = "meetai-standalone-sandbox") {
+        key.data1 ^= 0x4d41_4900;
+    }
+    key
+}

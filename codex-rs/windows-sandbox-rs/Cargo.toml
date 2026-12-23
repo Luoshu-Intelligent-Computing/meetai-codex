@@ -25,6 +25,9 @@ path = "src/bin/managed_deny_probe/main.rs"
 [lints]
 workspace = true
 
+[features]
+meetai-standalone-sandbox = []
+
 [dependencies]
 codex-http-client = { workspace = true }
 anyhow = "1.0"

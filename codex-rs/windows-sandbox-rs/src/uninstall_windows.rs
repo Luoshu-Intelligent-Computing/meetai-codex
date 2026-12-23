@@ -103,12 +103,18 @@ impl PreparedWindowsSandboxCleanup {
                 errors.push(format!("release setup log: {error:#}"));
             }
             for (directory, path) in [
-                (".sandbox", crate::setup::sandbox_dir(codex_home)),
                 (
-                    ".sandbox-secrets",
+                    crate::SANDBOX_DIRECTORY,
+                    crate::setup::sandbox_dir(codex_home),
+                ),
+                (
+                    crate::SANDBOX_SECRETS_DIRECTORY,
                     crate::setup::sandbox_secrets_dir(codex_home),
                 ),
-                (".sandbox-bin", crate::setup::sandbox_bin_dir(codex_home)),
+                (
+                    crate::SANDBOX_BIN_DIRECTORY,
+                    crate::setup::sandbox_bin_dir(codex_home),
+                ),
             ] {
                 match std::fs::remove_dir_all(path) {
                     Ok(()) => report(&format!("removed {directory}")),
@@ -158,7 +164,7 @@ impl PreparedWindowsSandboxCleanup {
                 .sids()
                 .any(|sid| self._retained_logons.contains_sid(sid))
         {
-            match principals::remove_sandbox_principal("CodexSandboxUsers") {
+            match principals::remove_sandbox_principal(crate::SANDBOX_USERS_GROUP) {
                 Ok(()) => report("remove sandbox group: completed"),
                 Err(error) => {
                     report(&format!("remove sandbox group: failed, {error:#}"));

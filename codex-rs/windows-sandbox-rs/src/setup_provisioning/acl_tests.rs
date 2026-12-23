@@ -24,7 +24,7 @@ use windows_sys::Win32::Foundation::LocalFree;
 #[test]
 fn provision_only_locks_plain_directory_via_handle() {
     let temp = tempfile::tempdir().expect("tempdir");
-    let sandbox_bin = temp.path().join(".sandbox-bin");
+    let sandbox_bin = temp.path().join(crate::SANDBOX_BIN_DIRECTORY);
     let real_user = std::env::var("USERNAME").unwrap_or_else(|_| "Administrators".to_string());
     let real_sid = resolve_sid(&real_user).expect("resolve real user SID");
 
@@ -48,7 +48,7 @@ fn lock_sandbox_dir_blocks_inherited_write_for_runner_files() {
     for setup_mode in [SetupMode::Full, SetupMode::ProvisionOnly] {
         let temp = tempfile::tempdir().expect("tempdir");
         let workspace = temp.path().join("workspace");
-        let sandbox_bin = workspace.join(".sandbox-bin");
+        let sandbox_bin = workspace.join(crate::SANDBOX_BIN_DIRECTORY);
         fs::create_dir(&workspace).expect("create workspace");
 
         let workspace_sid = workspace_write_cap_sid_for_root(temp.path(), temp.path(), temp.path())

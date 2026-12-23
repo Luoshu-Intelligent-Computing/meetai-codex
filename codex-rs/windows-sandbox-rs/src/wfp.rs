@@ -63,20 +63,42 @@ use windows_sys::core::GUID;
 use filter_specs::ConditionSpec;
 use filter_specs::FILTER_SPECS;
 use filter_specs::FilterSpec;
+use filter_specs::filter_key;
+use filter_specs::filter_name as build_filter_name;
 
+#[cfg(feature = "meetai-standalone-sandbox")]
+const SESSION_NAME: &str = "MeetAI Windows Sandbox WFP";
+#[cfg(not(feature = "meetai-standalone-sandbox"))]
 const SESSION_NAME: &str = "Codex Windows Sandbox WFP";
+#[cfg(feature = "meetai-standalone-sandbox")]
+const PROVIDER_NAME: &str = "MeetAI Windows Sandbox WFP";
+#[cfg(not(feature = "meetai-standalone-sandbox"))]
 const PROVIDER_NAME: &str = "Codex Windows Sandbox WFP";
+#[cfg(feature = "meetai-standalone-sandbox")]
+const PROVIDER_DESCRIPTION: &str = "Persistent WFP provider for MeetAI Windows sandbox filters";
+#[cfg(not(feature = "meetai-standalone-sandbox"))]
 const PROVIDER_DESCRIPTION: &str = "Persistent WFP provider for Codex Windows sandbox filters";
+#[cfg(feature = "meetai-standalone-sandbox")]
+const SUBLAYER_NAME: &str = "MeetAI Windows Sandbox WFP";
+#[cfg(not(feature = "meetai-standalone-sandbox"))]
 const SUBLAYER_NAME: &str = "Codex Windows Sandbox WFP";
+#[cfg(feature = "meetai-standalone-sandbox")]
+const SUBLAYER_DESCRIPTION: &str = "Persistent WFP sublayer for MeetAI Windows sandbox filters";
+#[cfg(not(feature = "meetai-standalone-sandbox"))]
 const SUBLAYER_DESCRIPTION: &str = "Persistent WFP sublayer for Codex Windows sandbox filters";
 
 // WFP identifies persistent providers, sublayers, and filters by stable GUIDs.
-// These values are Codex-owned identities; do not regenerate them unless we
-// intentionally want to orphan old objects and create a new WFP namespace.
+// Keep the two build namespaces stable so removing one product's filters cannot affect another.
+#[cfg(feature = "meetai-standalone-sandbox")]
+const PROVIDER_KEY: GUID = GUID::from_u128(0x7a9d4642_f314_4d59_a2cf_931d1e8f01bd);
+#[cfg(not(feature = "meetai-standalone-sandbox"))]
 const PROVIDER_KEY: GUID = GUID::from_u128(0x2e31d31c_3948_4753_9117_e5d1a6496f41);
+#[cfg(feature = "meetai-standalone-sandbox")]
+const SUBLAYER_KEY: GUID = GUID::from_u128(0x5cf4fbab_28a1_44f0_85e8_2cf91d21e503);
+#[cfg(not(feature = "meetai-standalone-sandbox"))]
 const SUBLAYER_KEY: GUID = GUID::from_u128(0xe65054fd_4d32_4c7c_95ef_621f0cf6431a);
 
-/// Installs the persistent Codex WFP filters for `account`.
+/// Installs the product-specific persistent WFP filters for `account`.
 ///
 /// This is intended to run from the already-elevated setup helper. Callers
 /// may continue ordinary setup after an error, but must restore these filters
@@ -90,7 +112,7 @@ pub fn install_wfp_filters_for_account(account: &str) -> Result<usize> {
     let user_condition = UserMatchCondition::for_account(account)?;
     let mut installed_filter_count = 0;
     for spec in FILTER_SPECS {
-        delete_filter_if_present(engine.handle, &spec.key)?;
+        delete_filter_if_present(engine.handle, &filter_key(spec.key))?;
         add_filter(engine.handle, spec, &user_condition)?;
         installed_filter_count += 1;
     }
@@ -104,7 +126,7 @@ pub(crate) fn remove_wfp_filters() -> Result<()> {
     let engine = Engine::open(/*transaction_wait_timeout_ms*/ 1_000)?;
     let mut transaction = engine.begin_transaction()?;
     for spec in FILTER_SPECS {
-        delete_filter_if_present(engine.handle, &spec.key)?;
+        delete_filter_if_present(engine.handle, &filter_key(spec.key))?;
     }
     for (result, operation, missing) in [
         (
@@ -298,12 +320,12 @@ fn add_filter(
     spec: &FilterSpec,
     user_condition: &UserMatchCondition,
 ) -> Result<()> {
-    let filter_name = to_wide(OsStr::new(spec.name));
+    let filter_name = to_wide(OsStr::new(&build_filter_name(spec.name)));
     let filter_description = to_wide(OsStr::new(spec.description));
     let mut filter_conditions = build_conditions(spec.conditions, user_condition);
     let provider_key = PROVIDER_KEY;
     let filter = FWPM_FILTER0 {
-        filterKey: spec.key,
+        filterKey: filter_key(spec.key),
         displayData: FWPM_DISPLAY_DATA0 {
             name: filter_name.as_ptr() as *mut _,
             description: filter_description.as_ptr() as *mut _,
@@ -330,7 +352,10 @@ fn add_filter(
 
     let mut filter_id = 0_u64;
     let result = unsafe { FwpmFilterAdd0(engine, &filter, null_mut(), &mut filter_id) };
-    ensure_success(result, &format!("FwpmFilterAdd0({})", spec.name))
+    ensure_success(
+        result,
+        &format!("FwpmFilterAdd0({})", build_filter_name(spec.name)),
+    )
 }
 
 /// Converts our compact condition specs into WFP filter conditions.

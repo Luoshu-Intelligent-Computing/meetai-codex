@@ -11,8 +11,6 @@ use windows_sys::Win32::System::Threading::MUTEX_ALL_ACCESS;
 use windows_sys::Win32::System::Threading::OpenMutexW;
 use windows_sys::Win32::System::Threading::ReleaseMutex;
 
-const READ_ACL_MUTEX_NAME: &str = "Local\\CodexSandboxReadAcl";
-
 pub(super) struct ReadAclMutexGuard {
     handle: HANDLE,
 }
@@ -27,7 +25,7 @@ impl Drop for ReadAclMutexGuard {
 }
 
 pub(super) fn read_acl_mutex_exists() -> Result<bool> {
-    let name = to_wide(OsStr::new(READ_ACL_MUTEX_NAME));
+    let name = to_wide(OsStr::new(crate::READ_ACL_MUTEX_NAME));
     let handle = unsafe { OpenMutexW(MUTEX_ALL_ACCESS, 0, name.as_ptr()) };
     if handle == 0 {
         let err = unsafe { GetLastError() };
@@ -43,7 +41,7 @@ pub(super) fn read_acl_mutex_exists() -> Result<bool> {
 }
 
 pub(super) fn acquire_read_acl_mutex() -> Result<Option<ReadAclMutexGuard>> {
-    let name = to_wide(OsStr::new(READ_ACL_MUTEX_NAME));
+    let name = to_wide(OsStr::new(crate::READ_ACL_MUTEX_NAME));
     let handle = unsafe { CreateMutexW(std::ptr::null_mut(), 1, name.as_ptr()) };
     if handle == 0 {
         return Err(anyhow::anyhow!("CreateMutexW failed: {}", unsafe {

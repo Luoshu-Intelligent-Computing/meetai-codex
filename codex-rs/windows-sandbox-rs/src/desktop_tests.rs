@@ -30,6 +30,7 @@ fn private_desktop_rejects_interactive_and_injected_names() {
     for name in [
         "Default",
         r"Winsta0\Default",
+        PRIVATE_DESKTOP_PREFIX,
         "CodexSandboxDesktop-",
         r"CodexSandboxDesktop-abcd\Default",
         "CodexSandboxDesktop-abcd\0Default",

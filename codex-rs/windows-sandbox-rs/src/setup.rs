@@ -50,8 +50,8 @@ use windows_sys::Win32::Security::FreeSid;
 use windows_sys::Win32::Security::SECURITY_NT_AUTHORITY;
 
 pub const SETUP_VERSION: u32 = 5;
-pub const OFFLINE_USERNAME: &str = "CodexSandboxOffline";
-pub const ONLINE_USERNAME: &str = "CodexSandboxOnline";
+pub use crate::product_identity::OFFLINE_USERNAME;
+pub use crate::product_identity::ONLINE_USERNAME;
 const ERROR_CANCELLED: u32 = 1223;
 const SECURITY_BUILTIN_DOMAIN_RID: u32 = 0x0000_0020;
 const DOMAIN_ALIAS_RID_ADMINS: u32 = 0x0000_0220;
@@ -185,15 +185,15 @@ fn run_setup_singleflight(key: String, run: impl FnOnce() -> Result<()>) -> Resu
 }
 
 pub fn sandbox_dir(codex_home: &Path) -> PathBuf {
-    codex_home.join(".sandbox")
+    codex_home.join(crate::SANDBOX_DIRECTORY)
 }
 
 pub fn sandbox_bin_dir(codex_home: &Path) -> PathBuf {
-    codex_home.join(".sandbox-bin")
+    codex_home.join(crate::SANDBOX_BIN_DIRECTORY)
 }
 
 pub fn sandbox_secrets_dir(codex_home: &Path) -> PathBuf {
-    codex_home.join(".sandbox-secrets")
+    codex_home.join(crate::SANDBOX_SECRETS_DIRECTORY)
 }
 
 pub fn setup_marker_path(codex_home: &Path) -> PathBuf {

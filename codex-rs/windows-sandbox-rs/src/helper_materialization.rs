@@ -23,7 +23,7 @@ use crate::setup::SetupRuntime;
 const DEV_BUILD_VERSION_SENTINEL: &str = "0.0.0";
 const COMMAND_RUNNER_EXE: &str = "codex-command-runner.exe";
 pub(crate) const BIN_DIRNAME: &str = "bin";
-pub(crate) const RESOURCES_DIRNAME: &str = "codex-resources";
+pub(crate) const RESOURCES_DIRNAME: &str = crate::product_identity::HELPER_RESOURCE_DIRECTORY;
 
 pub(crate) fn helper_bin_dir(codex_home: &Path) -> PathBuf {
     sandbox_bin_dir(codex_home)
@@ -238,7 +238,7 @@ mod tests {
         let codex_home = Path::new(r"C:\Users\example\.codex");
 
         assert_eq!(
-            PathBuf::from(r"C:\Users\example\.codex\.sandbox-bin"),
+            PathBuf::from(r"C:\Users\example\.codex").join(crate::SANDBOX_BIN_DIRECTORY),
             helper_bin_dir(codex_home)
         );
     }

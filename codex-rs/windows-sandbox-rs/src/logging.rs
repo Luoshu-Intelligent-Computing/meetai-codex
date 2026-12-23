@@ -173,7 +173,7 @@ mod tests {
         }
 
         let tempdir = tempfile::tempdir().expect("tempdir");
-        let directory = tempdir.path().join(".sandbox");
+        let directory = tempdir.path().join(crate::SANDBOX_DIRECTORY);
         std::fs::create_dir(&directory).expect("create sandbox directory");
         drop(setup_log_writer(&directory).expect("open retained setup log"));
         let error =
@@ -248,7 +248,7 @@ mod tests {
 
         assert_eq!(
             current_log_file_path_for_codex_home(codex_home),
-            current_log_file_path(&codex_home.join(".sandbox"))
+            current_log_file_path(&codex_home.join(crate::SANDBOX_DIRECTORY))
         );
     }
 }
