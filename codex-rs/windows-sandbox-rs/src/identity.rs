@@ -1,6 +1,9 @@
 use crate::SandboxRuntimeAccount;
+#[cfg(not(feature = "meetai-standalone-sandbox"))]
 use crate::WindowsSandboxProvisioningOutcome;
+#[cfg(not(feature = "meetai-standalone-sandbox"))]
 use crate::WindowsSandboxProvisioningSettings;
+#[cfg(not(feature = "meetai-standalone-sandbox"))]
 use crate::WindowsSandboxProxyListeners;
 use crate::dpapi;
 use crate::logging::debug_log;
@@ -434,31 +437,39 @@ fn require_sandbox_account_with_setup(
     ))
 }
 
-// Automatic setup prefers an installed service regardless of the onboarding feature gate.
-// Only an unavailable service may fall back to the UAC helper; service errors propagate.
+// MeetAI always provisions its private accounts through its own UAC helper.
+// Codex continues to prefer its registered service when one is installed.
 fn run_automatic_setup(
     request: SandboxSetupRequest<'_>,
     settings: &OfflineProxySettings,
 ) -> Result<()> {
-    let mut listeners = WindowsSandboxProxyListeners::from_proxy_environment(request.env_map);
-    // Preserve-mode setup can use saved ports that differ from the current environment.
-    listeners
-        .http_ports
-        .retain(|port| settings.proxy_ports.contains(port));
-    listeners
-        .socks_ports
-        .retain(|port| settings.proxy_ports.contains(port));
-    match crate::provision_windows_sandbox_via_service(
-        request.codex_home,
-        WindowsSandboxProvisioningSettings {
-            proxy_ports: settings.proxy_ports.clone(),
-            allow_local_binding: settings.allow_local_binding,
-        },
-        listeners,
-    )? {
-        WindowsSandboxProvisioningOutcome::Provisioned => Ok(()),
-        WindowsSandboxProvisioningOutcome::Unavailable => {
-            run_elevated_setup_with_proxy_settings(request, settings)
+    #[cfg(feature = "meetai-standalone-sandbox")]
+    {
+        return run_elevated_setup_with_proxy_settings(request, settings);
+    }
+
+    #[cfg(not(feature = "meetai-standalone-sandbox"))]
+    {
+        let mut listeners = WindowsSandboxProxyListeners::from_proxy_environment(request.env_map);
+        // Preserve-mode setup can use saved ports that differ from the current environment.
+        listeners
+            .http_ports
+            .retain(|port| settings.proxy_ports.contains(port));
+        listeners
+            .socks_ports
+            .retain(|port| settings.proxy_ports.contains(port));
+        match crate::provision_windows_sandbox_via_service(
+            request.codex_home,
+            WindowsSandboxProvisioningSettings {
+                proxy_ports: settings.proxy_ports.clone(),
+                allow_local_binding: settings.allow_local_binding,
+            },
+            listeners,
+        )? {
+            WindowsSandboxProvisioningOutcome::Provisioned => Ok(()),
+            WindowsSandboxProvisioningOutcome::Unavailable => {
+                run_elevated_setup_with_proxy_settings(request, settings)
+            }
         }
     }
 }

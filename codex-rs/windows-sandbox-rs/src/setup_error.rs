@@ -157,7 +157,9 @@ pub fn extract_failure(err: &anyhow::Error) -> Option<&SetupFailure> {
 }
 
 pub fn setup_error_path(codex_home: &Path) -> PathBuf {
-    codex_home.join(".sandbox").join("setup_error.json")
+    codex_home
+        .join(crate::SETUP_ERROR_DIRECTORY)
+        .join("setup_error.json")
 }
 
 pub fn clear_setup_error_report(codex_home: &Path) -> Result<()> {
@@ -170,7 +172,7 @@ pub fn clear_setup_error_report(codex_home: &Path) -> Result<()> {
 }
 
 pub fn write_setup_error_report(codex_home: &Path, report: &SetupErrorReport) -> Result<()> {
-    let sandbox_dir = codex_home.join(".sandbox");
+    let sandbox_dir = codex_home.join(crate::SETUP_ERROR_DIRECTORY);
     fs::create_dir_all(&sandbox_dir)
         .with_context(|| format!("create sandbox dir {}", sandbox_dir.display()))?;
     let path = setup_error_path(codex_home);

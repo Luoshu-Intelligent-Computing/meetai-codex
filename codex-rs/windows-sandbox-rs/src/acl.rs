@@ -648,6 +648,7 @@ pub unsafe fn ensure_allow_mask_aces_with_inheritance(
 ///
 /// # Safety
 /// Caller must pass valid SID pointers and an existing path.
+#[cfg(not(feature = "meetai-standalone-sandbox"))]
 pub(crate) unsafe fn grant_read_execute_aces(
     path: &Path,
     sids: &[*mut c_void],

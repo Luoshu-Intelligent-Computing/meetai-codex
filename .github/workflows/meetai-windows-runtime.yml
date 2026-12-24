@@ -43,7 +43,8 @@ jobs:
           for binary in $BINARIES; do
             build_args+=(--bin "$binary")
           done
-          cargo build --target "$TARGET" --release "${build_args[@]}"
+          cargo build --target "$TARGET" --release "${build_args[@]}" \
+            --features codex-windows-sandbox/meetai-standalone-sandbox
 
       - name: Stage binaries
         run: |

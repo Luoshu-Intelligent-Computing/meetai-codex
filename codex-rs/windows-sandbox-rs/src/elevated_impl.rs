@@ -135,7 +135,7 @@ mod windows_impl {
         inherit_path_env(&mut env_map);
         inject_git_safe_directory(&mut env_map, cwd);
         // Use a temp-based log dir that the sandbox user can write.
-        let sandbox_base = codex_home.join(".sandbox");
+        let sandbox_base = crate::sandbox_dir(codex_home);
         ensure_codex_home_exists(&sandbox_base)?;
 
         let logs_base_dir: Option<&Path> = Some(sandbox_base.as_path());

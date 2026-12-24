@@ -105,7 +105,7 @@ pub(crate) fn prepare_spawn_context_common(
     }
 
     ensure_codex_home_exists(codex_home)?;
-    let sandbox_base = codex_home.join(".sandbox");
+    let sandbox_base = crate::sandbox_dir(codex_home);
     std::fs::create_dir_all(&sandbox_base)?;
     let logs_base_dir = Some(sandbox_base);
     log_start(command, logs_base_dir.as_deref());
@@ -366,7 +366,7 @@ pub(crate) fn prepare_elevated_spawn_context_for_permissions(
     inject_git_safe_directory(env_map, cwd);
 
     // Use a temp-based log dir that the sandbox user can write.
-    let sandbox_base = codex_home.join(".sandbox");
+    let sandbox_base = crate::sandbox_dir(codex_home);
     ensure_codex_home_exists(&sandbox_base)?;
     let logs_base_dir = Some(sandbox_base.clone());
     log_start(command, logs_base_dir.as_deref());
@@ -683,7 +683,7 @@ mod tests {
         let codex_home = temp.path().join("codex-home");
         let workspace = temp.path().join("workspace");
         let active_root = temp.path().join("active-root");
-        let sandbox_root = codex_home.join(".sandbox");
+        let sandbox_root = crate::sandbox_dir(&codex_home);
         std::fs::create_dir_all(&codex_home).expect("create codex home");
         std::fs::create_dir_all(&workspace).expect("create workspace");
         std::fs::create_dir_all(&active_root).expect("create active root");

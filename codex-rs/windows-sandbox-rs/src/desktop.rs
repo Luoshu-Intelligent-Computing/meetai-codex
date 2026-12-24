@@ -1,3 +1,4 @@
+use crate::PRIVATE_DESKTOP_PREFIX;
 use crate::allow::compute_allow_paths_for_permissions;
 use crate::deny_read_acl::plan_deny_read_acl_paths;
 use crate::logging;
@@ -62,8 +63,6 @@ use windows_sys::Win32::System::StationsAndDesktops::DESKTOP_WRITE_DAC;
 use windows_sys::Win32::System::StationsAndDesktops::DESKTOP_WRITE_OWNER;
 use windows_sys::Win32::System::StationsAndDesktops::DESKTOP_WRITEOBJECTS;
 use windows_sys::Win32::System::StationsAndDesktops::OpenDesktopW;
-
-const PRIVATE_DESKTOP_PREFIX: &str = "CodexSandboxDesktop-";
 
 const DESKTOP_ALL_ACCESS: u32 = DESKTOP_READOBJECTS
     | DESKTOP_CREATEWINDOW
@@ -355,7 +354,7 @@ struct PrivateDesktop {
 impl PrivateDesktop {
     fn create(logs_base_dir: Option<&Path>) -> Result<Self> {
         let mut rng = SmallRng::from_entropy();
-        let name = format!("CodexSandboxDesktop-{:x}", rng.r#gen::<u128>());
+        let name = format!("{}{:x}", crate::PRIVATE_DESKTOP_PREFIX, rng.r#gen::<u128>());
         let name_wide = to_wide(&name);
         let handle = unsafe {
             CreateDesktopW(

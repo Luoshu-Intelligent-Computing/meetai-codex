@@ -48,7 +48,7 @@ fn create_directory_junction(target: &Path, alias: &Path) -> Result<()> {
 #[test]
 fn creates_and_opens_plain_directory_leaf() -> Result<()> {
     let temporary = tempfile::tempdir()?;
-    let directory = temporary.path().join(".sandbox-bin");
+    let directory = temporary.path().join(crate::SANDBOX_BIN_DIRECTORY);
 
     drop(open_for_acl(
         &directory,
@@ -132,7 +132,7 @@ fn disk_volume_mapping_excludes_other_devices_and_subpaths() {
 fn rejects_final_directory_junction() -> Result<()> {
     let temporary = tempfile::tempdir()?;
     let target = temporary.path().join("target");
-    let alias = temporary.path().join(".sandbox-bin");
+    let alias = temporary.path().join(crate::SANDBOX_BIN_DIRECTORY);
     fs::create_dir(&target)?;
     create_directory_junction(&target, &alias)?;
 
@@ -148,11 +148,11 @@ fn rejects_ancestor_directory_junction() -> Result<()> {
     let target_home = temporary.path().join("target-home");
     let alias_home = temporary.path().join("linked-home");
     fs::create_dir(&target_home)?;
-    fs::create_dir(target_home.join(".sandbox-bin"))?;
+    fs::create_dir(target_home.join(crate::SANDBOX_BIN_DIRECTORY))?;
     create_directory_junction(&target_home, &alias_home)?;
 
     let _ = open_for_acl(
-        &alias_home.join(".sandbox-bin"),
+        &alias_home.join(crate::SANDBOX_BIN_DIRECTORY),
         DirectoryOpenDisposition::OpenOrCreate,
     )
     .expect_err("ancestor directory junction must be rejected");

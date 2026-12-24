@@ -9,6 +9,27 @@ mod ssh_config_dependencies;
 pub mod environment_transport;
 #[cfg(any(windows, test))]
 mod launch_environment;
+mod product_identity;
+
+pub use product_identity::OFFLINE_BLOCK_INBOUND_RULE_FRIENDLY;
+pub use product_identity::OFFLINE_BLOCK_INBOUND_RULE_NAME;
+pub use product_identity::OFFLINE_BLOCK_LOOPBACK_TCP_RULE_FRIENDLY;
+pub use product_identity::OFFLINE_BLOCK_LOOPBACK_TCP_RULE_NAME;
+pub use product_identity::OFFLINE_BLOCK_LOOPBACK_UDP_RULE_FRIENDLY;
+pub use product_identity::OFFLINE_BLOCK_LOOPBACK_UDP_RULE_NAME;
+pub use product_identity::OFFLINE_BLOCK_RULE_FRIENDLY;
+pub use product_identity::OFFLINE_BLOCK_RULE_NAME;
+pub use product_identity::OFFLINE_PROXY_ALLOW_RULE_NAME;
+pub use product_identity::PRIVATE_DESKTOP_PREFIX;
+pub use product_identity::PROVISIONING_PIPE_NAME;
+pub use product_identity::READ_ACL_MUTEX_NAME;
+pub use product_identity::REGISTERED_CORE_KEY;
+pub use product_identity::RUNNER_PIPE_PREFIX;
+pub use product_identity::SANDBOX_BIN_DIRECTORY;
+pub use product_identity::SANDBOX_DIRECTORY;
+pub use product_identity::SANDBOX_SECRETS_DIRECTORY;
+pub use product_identity::SETUP_ERROR_DIRECTORY;
+pub use product_identity::SETUP_MUTEX_NAME;
 
 use std::fmt;
 use std::sync::Arc;
